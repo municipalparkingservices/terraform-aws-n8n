@@ -174,7 +174,7 @@ locals {
     )
   )
   n8n_s3_storage_values = merge(
-    { mode = "s3" },
+    { mode = "database" },
     local.n8n_chart_drops_available_modes ? {} : { availableModes = "filesystem,s3" },
   )
 }
@@ -467,7 +467,7 @@ resource "helm_release" "n8n" {
 
   values = [yamlencode(merge({
     # See local.n8n_license_values for the license paths this block covers.
-    license = local.n8n_license_values
+    # license = local.n8n_license_values
 
     # ── Deployment replica counts ─────────────────────────────────────────────
     # Each of these is wired to its autoscaler's floor rather than left at a
@@ -667,15 +667,15 @@ resource "helm_release" "n8n" {
       } : {}
     )
 
-    s3 = {
-      enabled = true
-      bucket = {
-        name   = local.s3_bucket_name
-        region = local.aws_region
-      }
-      auth    = { autoDetect = true }
-      storage = local.n8n_s3_storage_values
-    }
+    # s3 = {
+    #   enabled = true
+    #   bucket = {
+    #     name   = local.s3_bucket_name
+    #     region = local.aws_region
+    #   }
+    #   auth    = { autoDetect = true }
+    #   storage = local.n8n_s3_storage_values
+    # }
 
     # S3 credentials are injected by EKS Pod Identity (s3.tf).
     # awsRoleArn is provided only to satisfy the chart's template validation —
