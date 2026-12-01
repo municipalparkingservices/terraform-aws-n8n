@@ -7,6 +7,78 @@ this project adheres to the stability contract in
 
 ## [Unreleased]
 
+### Added
+
+- `tests/scripts/check-webhook-routes.sh`, CI-gated as a new `webhook-routes`
+  job (`task webhook-routes`): fails the build when
+  `local.n8n_webhook_path_prefixes` and the routes n8n registers disagree.
+  It reads n8n's source at the version the pinned chart ships and compares
+  both ways: a route no entry covers, and an entry that covers no route. The
+  list is written by hand and was wrong twice, and both times a user found
+  the gap in production. Exit `1` is a mismatch. Exit `2` means nothing was
+  compared, with `FETCH FAILED`, `PARSE FAILED` or a missing tool as the
+  reason.
+  `tests/scripts/test-check-webhook-routes.sh` tests the script offline and
+  runs first in the same job. No change for callers: no input, output or
+  resource changes. On its first run the check reported the two paths from
+  #211, `/webhook-waiting-slack` and `/webhook-waiting-telegram`. The check
+  covers the module's default n8n version only; see
+  [docs/upgrading-n8n.md](./docs/upgrading-n8n.md#before-bumping) when you
+  pin a newer `n8n_image_tag`.
+
+### Changed
+
+- The module is now maintained by the n8n Enterprise Deployments team.
+
+### Fixed
+
+- **Slack and Telegram human-in-the-loop callbacks returned 404.** n8n serves
+  them at `/webhook-waiting-slack` and `/webhook-waiting-telegram`. These are
+  separate paths, which the `/webhook-waiting` prefix does not match, so the
+  module-managed Ingress sent them to the main pods, where production webhooks
+  are disabled. Approval buttons from a Slack or Telegram "Send and wait for
+  response" node with a captured responder never resumed the execution. Both
+  paths are now in `n8n_webhook_path_prefixes` and routed to the webhook
+  processors
+  ([#211](https://github.com/n8n-io/terraform-aws-n8n/issues/211)).
+
+  The next apply updates the Ingress in place and adds two rules per hostname
+  to the HTTPS listener. An ALB that the module does not share stays well
+  inside the default quota of 100 rules. If you share the ALB with other
+  Ingresses through `ingress_annotations`, check that it has room for the
+  extra rules. Terraform does not wait for the AWS Load Balancer Controller on
+  an update, so a rule that the controller could not create shows up in the
+  controller's events on the Ingress, not as a failed apply.
+
+  When the module manages the Route 53 alias (`route53_zone_id` set and
+  `create_ingress = true`), the plan also lists the alias records, such as
+  `aws_route53_record.n8n_alias`, as in-place updates. Their target is read
+  from the load balancer behind the Ingress, which Terraform cannot know
+  until the Ingress update is applied. The load balancer stays the same, so
+  the apply leaves the records unchanged.
+
+  With `create_ingress = false`, an Ingress that iterates
+  `n8n_webhook_path_prefixes` picks up both paths on the next apply, including
+  on a public load balancer, which is where Slack and Telegram need to reach
+  them. An Ingress that hardcodes the prefixes needs both paths added by hand.
+  The two entries are appended to the list, so existing positions do not
+  change. The list grows from five entries to seven, so a caller that asserts
+  its exact length needs that assertion updated.
+
+- **`db_postgresdb_ssl_ca_pem` now measures its 131,050-byte limit in UTF-8
+  bytes after trimming, not characters** (#209). Terraform's `length()`
+  counts a CRLF line break once, so a bundle saved with Windows line endings
+  could pass the plan and then fail every main, worker, and webhook-processor
+  container with `argument list too long`. CRLF line endings now count two
+  bytes per line break. The ASCII-only rule that stood in for a byte count is
+  removed. The module now checks only the PEM framing and the size, so
+  non-ASCII text inside the bundle, such as a label line between
+  certificates, is accepted. It does not parse the certificates; n8n does
+  that when it connects. Upgrade note: the limit also applies when the CA is
+  not delivered (`db_postgresdb_ssl_enabled = false`). A CRLF bundle near the
+  limit that used to plan with only a warning now fails the plan. Convert it
+  to LF line endings, trim it, or remove it.
+
 ## [0.6.0] - 2026-10-26
 
 Minor release per the [stability contract](./README.md#stability--versioning).
