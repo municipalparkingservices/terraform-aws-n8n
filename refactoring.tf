@@ -100,6 +100,16 @@ moved {
 # caller points n8n at a Kubernetes Secret they manage themselves rather than
 # letting the module write one. Recreating these would roll the credentials
 # n8n's running pods are mounted against.
+moved {
+  from = kubernetes_secret.n8n
+  to   = kubernetes_secret.n8n[0]
+}
+
+moved {
+  from = kubernetes_secret.n8n_db
+  to   = kubernetes_secret.n8n_db[0]
+}
+
 # create_database (0.2.0). Skipped when the caller supplies an external
 # database, e.g. an Aurora cluster created in the example folder.
 moved {
@@ -122,6 +132,11 @@ moved {
 
 # create_namespace. Skipped when the caller deploys into a namespace that
 # already exists outside Terraform.
+moved {
+  from = kubernetes_namespace.n8n
+  to   = kubernetes_namespace.n8n[0]
+}
+
 # install_lbc, install_cluster_autoscaler, install_metrics_server, install_keda.
 # Skipped when an identical install already exists in the cluster, e.g. one a
 # platform team manages through GitOps.

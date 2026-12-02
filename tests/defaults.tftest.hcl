@@ -98,7 +98,7 @@ mock_provider "aws" {
   mock_data "aws_eks_cluster" {
     defaults = {
       endpoint = "https://EXISTING1234567890EXAMPLE.gr7.us-east-1.eks.amazonaws.com"
-      version  = "1.35"
+      version  = "1.37"
       certificate_authority = [{
         data = "ZmFrZS1jYS1kYXRh"
       }]
@@ -289,8 +289,8 @@ run "defaults_produce_valid_plan" {
   }
 
   assert {
-    condition     = aws_eks_cluster.n8n[0].version == "1.35"
-    error_message = "kubernetes_version should default to 1.35"
+    condition     = aws_eks_cluster.n8n[0].version == "1.37"
+    error_message = "kubernetes_version should default to 1.37"
   }
 
   # Multi-main sizes nodes larger than single (6 n8n pods + overhead).
@@ -337,7 +337,7 @@ run "defaults_produce_valid_plan" {
 # The license key and the task runner token both used to be passed to the chart
 # as literal values, which put them in the rendered Helm release and therefore in
 # Helm's own release Secret in-cluster. Both now go through
-# kubernetes_secret.n8n, like the encryption key below.
+# kubernetes_secret_v1.n8n, like the encryption key below.
 #
 # Only the presence and content of the Secret is assertable here. That the values
 # are *absent* from the Helm release is not: helm_release.n8n.values embeds the
@@ -594,7 +594,7 @@ run "create_eks_false_kubernetes_version_mismatch_warns" {
     kubernetes_version                           = "1.31"
   }
 
-  # The mock cluster is fixed at version 1.35 (see mock_data above), so asking
+  # The mock cluster is fixed at version 1.37 (see mock_data above), so asking
   # for 1.31 here is the mismatch this check exists to surface. The storage
   # check also fires: create_ebs_csi is left at its true default (see the run
   # above).
@@ -680,8 +680,8 @@ run "license_key_reaches_pods_through_the_shared_secret" {
   command = plan
 
   assert {
-    condition     = kubernetes_secret.n8n[0].data["N8N_LICENSE_ACTIVATION_KEY"] == "test-license-key-not-real"
-    error_message = "n8n_license_key must reach pods through kubernetes_secret.n8n, not as a literal chart value"
+    condition     = kubernetes_secret_v1.n8n[0].data["N8N_LICENSE_ACTIVATION_KEY"] == "test-license-key-not-real"
+    error_message = "n8n_license_key must reach pods through kubernetes_secret_v1.n8n, not as a literal chart value"
   }
 }
 
@@ -734,7 +734,7 @@ run "encryption_key_override_skips_generation" {
   }
 
   assert {
-    condition     = kubernetes_secret.n8n[0].data["N8N_ENCRYPTION_KEY"] == "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"
+    condition     = kubernetes_secret_v1.n8n[0].data["N8N_ENCRYPTION_KEY"] == "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"
     error_message = "The supplied n8n_encryption_key must reach the N8N_ENCRYPTION_KEY secret key unchanged"
   }
 }
@@ -772,7 +772,7 @@ run "encryption_key_rejects_non_hex" {
 # it cannot reach directly.
 
 # ── License key secret ref ────────────────────────────────────────────────────
-# Lives in the shared kubernetes_secret.n8n. Setting this drops
+# Lives in the shared kubernetes_secret_v1.n8n. Setting this drops
 # N8N_LICENSE_ACTIVATION_KEY from that Secret's data rather than gating the
 # Secret itself, since the other three keys it carries are still needed.
 
@@ -780,7 +780,7 @@ run "license_key_secret_ref_defaults_to_null_and_changes_nothing" {
   command = plan
 
   assert {
-    condition     = kubernetes_secret.n8n[0].data["N8N_LICENSE_ACTIVATION_KEY"] == "test-license-key-not-real"
+    condition     = kubernetes_secret_v1.n8n[0].data["N8N_LICENSE_ACTIVATION_KEY"] == "test-license-key-not-real"
     error_message = "Leaving n8n_license_key_secret_ref null must not change the default license key wiring"
   }
 
@@ -804,13 +804,13 @@ run "license_key_secret_ref_drops_the_key_from_the_shared_secret" {
   }
 
   assert {
-    condition     = !contains(keys(kubernetes_secret.n8n[0].data), "N8N_LICENSE_ACTIVATION_KEY")
-    error_message = "N8N_LICENSE_ACTIVATION_KEY must be dropped from kubernetes_secret.n8n's data when n8n_license_key_secret_ref supplies the license key instead"
+    condition     = !contains(keys(kubernetes_secret_v1.n8n[0].data), "N8N_LICENSE_ACTIVATION_KEY")
+    error_message = "N8N_LICENSE_ACTIVATION_KEY must be dropped from kubernetes_secret_v1.n8n's data when n8n_license_key_secret_ref supplies the license key instead"
   }
 
   assert {
-    condition     = !contains(keys(kubernetes_secret.n8n[0].data), "N8N_RUNNERS_AUTH_TOKEN")
-    error_message = "The task runner token never rides in kubernetes_secret.n8n; it reaches the chart as a literal Helm value regardless of n8n_license_key_secret_ref"
+    condition     = !contains(keys(kubernetes_secret_v1.n8n[0].data), "N8N_RUNNERS_AUTH_TOKEN")
+    error_message = "The task runner token never rides in kubernetes_secret_v1.n8n; it reaches the chart as a literal Helm value regardless of n8n_license_key_secret_ref"
   }
 
   assert {
@@ -866,7 +866,7 @@ run "license_key_is_required_when_neither_input_is_set" {
 
 # ── License certificate secret ref (offline activation, N8N_LICENSE_CERT) ────
 # Lives entirely in config.extraEnv (local.n8n_license_cert_env), not in the
-# shared kubernetes_secret.n8n or the chart's license.existingSecret block, the
+# shared kubernetes_secret_v1.n8n or the chart's license.existingSecret block, the
 # same way n8n_license_key_secret_ref's own section above documents for the
 # key. helm_release.n8n.values is unknown at plan time under the mock
 # provider (see AGENTS.md, "Known mock provider limitations"), so these runs
@@ -893,8 +893,8 @@ run "license_cert_secret_ref_drops_the_key_from_the_shared_secret_and_sets_extra
   }
 
   assert {
-    condition     = !contains(keys(kubernetes_secret.n8n[0].data), "N8N_LICENSE_ACTIVATION_KEY")
-    error_message = "N8N_LICENSE_ACTIVATION_KEY must be dropped from kubernetes_secret.n8n's data when n8n_license_cert_secret_ref supplies the license through the offline certificate path instead"
+    condition     = !contains(keys(kubernetes_secret_v1.n8n[0].data), "N8N_LICENSE_ACTIVATION_KEY")
+    error_message = "N8N_LICENSE_ACTIVATION_KEY must be dropped from kubernetes_secret_v1.n8n's data when n8n_license_cert_secret_ref supplies the license through the offline certificate path instead"
   }
 
   assert {
@@ -1027,7 +1027,7 @@ run "rejects_overlong_license_cert_secret_ref_key" {
 # ── Encryption key secret ref ─────────────────────────────────────────────────
 # The exception to the exception: secretRefs.existingSecret takes ONE Secret
 # name for all four of N8N_ENCRYPTION_KEY, N8N_HOST, N8N_PORT and
-# N8N_PROTOCOL, so setting this gates kubernetes_secret.n8n to zero entirely
+# N8N_PROTOCOL, so setting this gates kubernetes_secret_v1.n8n to zero entirely
 # rather than dropping one key from it, unlike the license key and task runner
 # token above. That leaves the license key and the task runner token with
 # nowhere to live unless both are also caller-supplied through their own
@@ -1038,8 +1038,8 @@ run "encryption_key_secret_ref_defaults_to_null_and_changes_nothing" {
   command = plan
 
   assert {
-    condition     = length(kubernetes_secret.n8n) == 1
-    error_message = "Leaving n8n_encryption_key_secret_ref null must keep kubernetes_secret.n8n exactly as before"
+    condition     = length(kubernetes_secret_v1.n8n) == 1
+    error_message = "Leaving n8n_encryption_key_secret_ref null must keep kubernetes_secret_v1.n8n exactly as before"
   }
 }
 
@@ -1053,8 +1053,8 @@ run "encryption_key_secret_ref_gates_the_shared_secret_to_zero" {
   }
 
   assert {
-    condition     = length(kubernetes_secret.n8n) == 0
-    error_message = "n8n_encryption_key_secret_ref must gate kubernetes_secret.n8n to zero: secretRefs.existingSecret replaces the whole Secret"
+    condition     = length(kubernetes_secret_v1.n8n) == 0
+    error_message = "n8n_encryption_key_secret_ref must gate kubernetes_secret_v1.n8n to zero: secretRefs.existingSecret replaces the whole Secret"
   }
 
   assert {
@@ -1074,14 +1074,14 @@ run "encryption_key_secret_ref_requires_the_license_ref_too" {
   variables {
     n8n_encryption_key_secret_ref = { name = "caller-core-secret" }
     # n8n_license_key_secret_ref intentionally left unset, and n8n_license_key
-    # stays at its file-level default: kubernetes_secret.n8n no longer exists
+    # stays at its file-level default: kubernetes_secret_v1.n8n no longer exists
     # for it to land in.
   }
 
   expect_failures = [var.n8n_encryption_key_secret_ref]
 }
 
-# The cert path never wrote the license key into kubernetes_secret.n8n in the
+# The cert path never wrote the license key into kubernetes_secret_v1.n8n in the
 # first place (local.n8n_license_cert_env carries it instead, via a Secret
 # this module does not create), so n8n_license_cert_secret_ref satisfies this
 # coupling exactly as n8n_license_key_secret_ref does, with no misleading
@@ -1097,8 +1097,8 @@ run "encryption_key_secret_ref_accepts_the_license_cert_ref_instead" {
   }
 
   assert {
-    condition     = length(kubernetes_secret.n8n) == 0
-    error_message = "n8n_encryption_key_secret_ref must still gate kubernetes_secret.n8n to zero when the license is supplied via n8n_license_cert_secret_ref"
+    condition     = length(kubernetes_secret_v1.n8n) == 0
+    error_message = "n8n_encryption_key_secret_ref must still gate kubernetes_secret_v1.n8n to zero when the license is supplied via n8n_license_cert_secret_ref"
   }
 }
 
@@ -1138,8 +1138,8 @@ run "db_password_secret_ref_defaults_to_null_and_changes_nothing" {
   command = plan
 
   assert {
-    condition     = length(kubernetes_secret.n8n_db) == 1
-    error_message = "Leaving db_password_secret_ref null must keep kubernetes_secret.n8n_db exactly as before"
+    condition     = length(kubernetes_secret_v1.n8n_db) == 1
+    error_message = "Leaving db_password_secret_ref null must keep kubernetes_secret_v1.n8n_db exactly as before"
   }
 
   # Default (db_password_write_only = false) path. password itself cannot be
@@ -1166,8 +1166,8 @@ run "db_password_secret_ref_gates_the_db_secret_to_zero" {
   }
 
   assert {
-    condition     = length(kubernetes_secret.n8n_db) == 0
-    error_message = "db_password_secret_ref must gate kubernetes_secret.n8n_db to zero: the chart points at the caller's Secret instead"
+    condition     = length(kubernetes_secret_v1.n8n_db) == 0
+    error_message = "db_password_secret_ref must gate kubernetes_secret_v1.n8n_db to zero: the chart points at the caller's Secret instead"
   }
 
   assert {
@@ -1239,8 +1239,8 @@ run "accepts_db_password_write_only_with_secret_ref" {
   }
 
   assert {
-    condition     = length(kubernetes_secret.n8n_db) == 0
-    error_message = "kubernetes_secret.n8n_db must not exist when db_password_write_only is set, the module cannot copy a write-only value into a Secret."
+    condition     = length(kubernetes_secret_v1.n8n_db) == 0
+    error_message = "kubernetes_secret_v1.n8n_db must not exist when db_password_write_only is set, the module cannot copy a write-only value into a Secret."
   }
 
   assert {
@@ -1616,8 +1616,8 @@ run "redis_auth_token_secret_ref_activates_auth_without_a_module_managed_secret"
   }
 
   assert {
-    condition     = length(kubernetes_secret.n8n_redis) == 0
-    error_message = "redis_auth_token_secret_ref must gate kubernetes_secret.n8n_redis to zero: the chart points at the caller's Secret instead"
+    condition     = length(kubernetes_secret_v1.n8n_redis) == 0
+    error_message = "redis_auth_token_secret_ref must gate kubernetes_secret_v1.n8n_redis to zero: the chart points at the caller's Secret instead"
   }
 
   assert {
@@ -1877,7 +1877,7 @@ run "redis_exporter_follows_tls_and_reads_the_module_managed_auth_secret" {
   }
 
   assert {
-    condition     = one([for e in kubernetes_deployment_v1.redis_exporter[0].spec[0].template[0].spec[0].container[0].env : e if e.name == "REDIS_PASSWORD"]).value_from[0].secret_key_ref[0].name == kubernetes_secret.n8n_redis[0].metadata[0].name
+    condition     = one([for e in kubernetes_deployment_v1.redis_exporter[0].spec[0].template[0].spec[0].container[0].env : e if e.name == "REDIS_PASSWORD"]).value_from[0].secret_key_ref[0].name == kubernetes_secret_v1.n8n_redis[0].metadata[0].name
     error_message = "The exporter must read the same module-managed Secret the chart mounts as QUEUE_BULL_REDIS_PASSWORD, so it cannot drift from n8n's own credential."
   }
 
@@ -1908,7 +1908,7 @@ run "redis_exporter_reads_a_caller_managed_auth_secret" {
   }
 
   assert {
-    condition     = length(kubernetes_secret.n8n_redis) == 0
+    condition     = length(kubernetes_secret_v1.n8n_redis) == 0
     error_message = "Precondition: the module-managed Secret must not exist on the caller-managed path."
   }
 
@@ -2537,7 +2537,7 @@ run "db_snapshot_restore_with_the_encryption_key_secret_ref_is_quiet" {
     db_snapshot_identifier        = "n8n-postgres-pre-rebuild"
     db_storage_encrypted          = false
     n8n_encryption_key_secret_ref = { name = "byo-encryption-secret" }
-    # n8n_encryption_key_secret_ref gates kubernetes_secret.n8n entirely, so this
+    # n8n_encryption_key_secret_ref gates kubernetes_secret_v1.n8n entirely, so this
     # must also be set; not what this test is about, just satisfying that rule.
     # n8n_license_key must be nulled out too: the file-level default in this test
     # file's own variables block sets it, which would otherwise collide with
@@ -3670,7 +3670,7 @@ run "alb_inbound_prefix_list_ids_rejects_a_non_prefix_list_id" {
   expect_failures = [var.alb_inbound_prefix_list_ids]
 }
 
-# The namespace output must come from kubernetes_namespace.n8n, not from
+# The namespace output must come from kubernetes_namespace_v1.n8n, not from
 # var.namespace. As a plain variable it is a plan-time constant, so a caller's
 # own kubernetes_* resources get no dependency edge to the namespace, Terraform
 # schedules them concurrently, and they fail at apply with
@@ -3690,7 +3690,7 @@ run "namespace_output_carries_a_dependency_on_the_namespace_resource" {
   }
 
   assert {
-    condition     = kubernetes_namespace.n8n[0].metadata[0].name == "n8n-custom"
+    condition     = kubernetes_namespace_v1.n8n[0].metadata[0].name == "n8n-custom"
     error_message = "var.namespace must still drive the namespace the module creates"
   }
 }
@@ -3708,7 +3708,7 @@ run "create_namespace_false_creates_no_namespace" {
   }
 
   assert {
-    condition     = length(kubernetes_namespace.n8n) == 0
+    condition     = length(kubernetes_namespace_v1.n8n) == 0
     error_message = "No namespace should be created when create_namespace = false"
   }
 
@@ -4800,7 +4800,7 @@ run "redis_transit_encryption_defaults_off" {
   }
 
   assert {
-    condition     = length(kubernetes_secret.n8n_redis) == 0
+    condition     = length(kubernetes_secret_v1.n8n_redis) == 0
     error_message = "No Redis secret should exist when there is no AUTH token to hold"
   }
 }
@@ -4849,7 +4849,7 @@ run "redis_transit_encryption_on_swaps_to_replication_group" {
   }
 
   assert {
-    condition     = length(kubernetes_secret.n8n_redis) == 1
+    condition     = length(kubernetes_secret_v1.n8n_redis) == 1
     error_message = "The AUTH token must be published as a Kubernetes secret for the chart to mount as QUEUE_BULL_REDIS_PASSWORD"
   }
 
@@ -4885,7 +4885,7 @@ run "redis_high_availability_alone_provisions_no_credential" {
   }
 
   assert {
-    condition     = length(kubernetes_secret.n8n_redis) == 0
+    condition     = length(kubernetes_secret_v1.n8n_redis) == 0
     error_message = "No Redis secret should exist on the HA-only path"
   }
 
@@ -5038,7 +5038,7 @@ run "external_redis_defaults_to_plaintext_no_auth" {
   }
 
   assert {
-    condition     = length(kubernetes_secret.n8n_redis) == 0
+    condition     = length(kubernetes_secret_v1.n8n_redis) == 0
     error_message = "No Secret should exist when the external Redis needs neither TLS nor AUTH"
   }
 }
@@ -5072,7 +5072,7 @@ run "external_redis_tls_only_is_supported" {
   }
 
   assert {
-    condition     = length(kubernetes_secret.n8n_redis) == 0
+    condition     = length(kubernetes_secret_v1.n8n_redis) == 0
     error_message = "No password Secret should exist without an AUTH token"
   }
 }
@@ -5104,8 +5104,8 @@ run "external_redis_auth_only_is_supported" {
   assert {
     condition = (
       length(random_password.redis_auth_token) == 0 &&
-      length(kubernetes_secret.n8n_redis) == 1 &&
-      kubernetes_secret.n8n_redis[0].data["password"] == "s3cr3t-external-password"
+      length(kubernetes_secret_v1.n8n_redis) == 1 &&
+      kubernetes_secret_v1.n8n_redis[0].data["password"] == "s3cr3t-external-password"
     )
     error_message = "The module must wire the caller's own token into the Secret rather than generating one"
   }
@@ -5125,7 +5125,7 @@ run "external_redis_tls_and_auth_together" {
     condition = (
       local.redis_tls_active == true &&
       local.redis_auth_active == true &&
-      kubernetes_secret.n8n_redis[0].data["password"] == "s3cr3t-external-password" &&
+      kubernetes_secret_v1.n8n_redis[0].data["password"] == "s3cr3t-external-password" &&
       local.keda_redis_auth_metadata["enableTLS"] == "true" &&
       local.keda_redis_auth_metadata["passwordFromEnv"] == "QUEUE_BULL_REDIS_PASSWORD"
     )
@@ -5917,7 +5917,7 @@ run "preferred_generates_no_auth_token_at_all" {
   }
 
   assert {
-    condition     = length(kubernetes_secret.n8n_redis) == 0
+    condition     = length(kubernetes_secret_v1.n8n_redis) == 0
     error_message = "The Secret must not exist in preferred mode either. It would hold a password no ElastiCache node is configured with, and the chart would mount it onto every pod."
   }
 
@@ -5996,7 +5996,7 @@ run "required_is_what_restores_the_credential" {
   assert {
     condition = (
       length(random_password.redis_auth_token) == 1 &&
-      length(kubernetes_secret.n8n_redis) == 1 &&
+      length(kubernetes_secret_v1.n8n_redis) == 1 &&
       length(local.redis_pod_annotations) == 1 &&
       contains(keys(local.keda_redis_auth_metadata), "passwordFromEnv")
     )
@@ -9227,7 +9227,7 @@ run "task_runner_image_tag_rejects_whitespace_padded_value" {
 
 # These runs stop at the variable contract (default, key default, validator
 # accept/reject). The taskRunners.customConfig wiring in n8n.tf cannot be
-# asserted here: helm_release.n8n depends on kubernetes_namespace.n8n, whose
+# asserted here: helm_release.n8n depends on kubernetes_namespace_v1.n8n, whose
 # mocked attributes are unknown at plan, so the whole resource — values
 # included — is deferred (see "Known mock provider limitations" in AGENTS.md).
 # Verify the rendered values with a real plan from a caller configuration.
@@ -14708,8 +14708,8 @@ run "legacy_webhook_url_omitted_for_chart_default_image" {
   }
 
   assert {
-    condition     = !contains(keys(kubernetes_secret.n8n[0].data), "WEBHOOK_URL")
-    error_message = "kubernetes_secret.n8n must not carry WEBHOOK_URL: coreSecretsEnv never reads it"
+    condition     = !contains(keys(kubernetes_secret_v1.n8n[0].data), "WEBHOOK_URL")
+    error_message = "kubernetes_secret_v1.n8n must not carry WEBHOOK_URL: coreSecretsEnv never reads it"
   }
 }
 

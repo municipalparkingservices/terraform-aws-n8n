@@ -308,7 +308,7 @@ run "pgbouncer_namespace_and_replicas" {
   command = plan
 
   assert {
-    condition     = kubernetes_namespace.pgbouncer.metadata[0].name == "pgbouncer"
+    condition     = kubernetes_namespace_v1.pgbouncer.metadata[0].name == "pgbouncer"
     error_message = "PgBouncer must run in its own 'pgbouncer' namespace, not in the n8n namespace"
   }
 
