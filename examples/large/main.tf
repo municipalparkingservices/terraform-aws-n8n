@@ -121,7 +121,7 @@ module "n8n" {
   # posture to Aurora (SERVER_TLS_SSLMODE=require in pgbouncer.tf, encryption
   # only, no certificate verification). See docs/postgresql-tls.md.
   create_database           = false
-  db_host                   = "${kubernetes_service.pgbouncer.metadata[0].name}.${kubernetes_namespace.pgbouncer.metadata[0].name}.svc.cluster.local"
+  db_host                   = "${kubernetes_service.pgbouncer.metadata[0].name}.${kubernetes_namespace_v1.pgbouncer.metadata[0].name}.svc.cluster.local"
   db_password               = random_password.aurora.result
   db_postgresdb_ssl_enabled = false
 

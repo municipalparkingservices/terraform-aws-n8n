@@ -171,7 +171,7 @@ resource "kubernetes_deployment_v1" "redis_exporter" {
               name = "REDIS_PASSWORD"
               value_from {
                 secret_key_ref {
-                  name = var.redis_auth_token_secret_ref != null ? var.redis_auth_token_secret_ref.name : kubernetes_secret.n8n_redis[0].metadata[0].name
+                  name = var.redis_auth_token_secret_ref != null ? var.redis_auth_token_secret_ref.name : kubernetes_secret_v1.n8n_redis[0].metadata[0].name
                   key  = var.redis_auth_token_secret_ref != null ? local.redis_auth_token_secret_ref_key : "password"
                 }
               }

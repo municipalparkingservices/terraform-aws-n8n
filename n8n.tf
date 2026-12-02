@@ -125,7 +125,7 @@ locals {
     { enabled = true },
     local.n8n_license_uses_cert ? {} : {
       existingSecret = {
-        name = var.n8n_license_key_secret_ref != null ? var.n8n_license_key_secret_ref.name : kubernetes_secret.n8n[0].metadata[0].name
+        name = var.n8n_license_key_secret_ref != null ? var.n8n_license_key_secret_ref.name : kubernetes_secret_v1.n8n[0].metadata[0].name
         key  = var.n8n_license_key_secret_ref != null ? local.n8n_license_key_secret_ref_key : "N8N_LICENSE_ACTIVATION_KEY"
       }
     },
@@ -139,7 +139,7 @@ locals {
 # every other reference to the namespace name goes through that local, not
 # through this resource, so it works on either path.
 
-resource "kubernetes_namespace" "n8n" {
+resource "kubernetes_namespace_v1" "n8n" {
   count = var.create_namespace ? 1 : 0
 
   metadata {
@@ -154,7 +154,7 @@ resource "kubernetes_namespace" "n8n" {
 }
 
 locals {
-  namespace_name = var.create_namespace ? kubernetes_namespace.n8n[0].metadata[0].name : var.namespace
+  namespace_name = var.create_namespace ? kubernetes_namespace_v1.n8n[0].metadata[0].name : var.namespace
 }
 
 locals {
@@ -268,7 +268,7 @@ locals {
 # input either way, so it stays in state regardless; what changes is that it
 # stops being copied into the Helm release as well.
 
-resource "kubernetes_secret" "n8n" {
+resource "kubernetes_secret_v1" "n8n" {
   # Gated to zero only when n8n_encryption_key_secret_ref replaces this Secret
   # entirely: the chart's secretRefs.existingSecret names one Secret for all
   # four of N8N_ENCRYPTION_KEY, N8N_HOST, N8N_PORT and N8N_PROTOCOL, so there
@@ -314,7 +314,7 @@ resource "kubernetes_secret" "n8n" {
   depends_on = [aws_eks_node_group.n8n]
 }
 
-resource "kubernetes_secret" "n8n_db" {
+resource "kubernetes_secret_v1" "n8n_db" {
   # Gated to zero when db_password_secret_ref points the chart at a Secret the
   # caller already manages instead: the external-database path (create_database
   # = false) or the module-managed write-only path (db_password_write_only =
@@ -350,7 +350,7 @@ resource "kubernetes_secret" "n8n_db" {
 # caller-supplied var.redis_auth_token (create_elasticache = false), see
 # locals.tf.
 
-resource "kubernetes_secret" "n8n_redis" {
+resource "kubernetes_secret_v1" "n8n_redis" {
   # Also gated on redis_auth_token_secret_ref: a caller-managed Secret needs no
   # module-managed twin. This resource was already indexed before that
   # addition (count already gated on local.redis_auth_active alone), so
@@ -600,7 +600,7 @@ resource "helm_release" "n8n" {
       # is null (the default), and point at the caller's own Secret otherwise;
       # see that variable.
       passwordSecret = {
-        name = var.db_password_secret_ref != null ? var.db_password_secret_ref.name : kubernetes_secret.n8n_db[0].metadata[0].name
+        name = var.db_password_secret_ref != null ? var.db_password_secret_ref.name : kubernetes_secret_v1.n8n_db[0].metadata[0].name
         key  = var.db_password_secret_ref != null ? local.db_password_secret_ref_key : "password"
       }
     }, local.postgres_ssl_ca_values)
@@ -632,7 +632,7 @@ resource "helm_release" "n8n" {
       # caller's own Secret otherwise; see that variable.
       local.redis_auth_active ? {
         passwordSecret = {
-          name = var.redis_auth_token_secret_ref != null ? var.redis_auth_token_secret_ref.name : kubernetes_secret.n8n_redis[0].metadata[0].name
+          name = var.redis_auth_token_secret_ref != null ? var.redis_auth_token_secret_ref.name : kubernetes_secret_v1.n8n_redis[0].metadata[0].name
           key  = var.redis_auth_token_secret_ref != null ? local.redis_auth_token_secret_ref_key : "password"
         }
       } : {},
@@ -694,7 +694,7 @@ resource "helm_release" "n8n" {
     # n8n_encryption_key_secret_ref's description for the four-key contract a
     # caller-supplied Secret has to satisfy.
     secretRefs = {
-      existingSecret = var.n8n_encryption_key_secret_ref != null ? var.n8n_encryption_key_secret_ref.name : kubernetes_secret.n8n[0].metadata[0].name
+      existingSecret = var.n8n_encryption_key_secret_ref != null ? var.n8n_encryption_key_secret_ref.name : kubernetes_secret_v1.n8n[0].metadata[0].name
     }
 
     service = {
@@ -1512,7 +1512,7 @@ resource "kubernetes_ingress_v1" "n8n" {
 resource "time_sleep" "wait_for_alb_cleanup" {
   destroy_duration = "60s"
 
-  depends_on = [kubernetes_namespace.n8n]
+  depends_on = [kubernetes_namespace_v1.n8n]
 }
 
 # ── Ingress scheme conflict check ──────────────────────────────────────────
