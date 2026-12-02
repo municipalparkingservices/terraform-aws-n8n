@@ -53,7 +53,7 @@
 # so the example doesn't have to wait on any module-internal resource. n8n
 # resolves PgBouncer cross-namespace via its FQDN (set in main.tf db_host).
 
-resource "kubernetes_namespace" "pgbouncer" {
+resource "kubernetes_namespace_v1" "pgbouncer" {
   metadata {
     name = "pgbouncer"
   }
@@ -65,10 +65,10 @@ resource "kubernetes_namespace" "pgbouncer" {
   # the EKS cluster to reach ACTIVE.
 }
 
-resource "kubernetes_secret" "pgbouncer" {
+resource "kubernetes_secret_v1" "pgbouncer" {
   metadata {
     name      = "pgbouncer-secret"
-    namespace = kubernetes_namespace.pgbouncer.metadata[0].name
+    namespace = kubernetes_namespace_v1.pgbouncer.metadata[0].name
   }
 
   data = {
@@ -80,7 +80,7 @@ resource "kubernetes_deployment" "pgbouncer" {
   # checkov:skip=CKV_K8S_22:The edoburu/pgbouncer image's entrypoint generates pgbouncer.ini from environment variables at container start, writing into the image filesystem. Forcing read_only_root_filesystem without verifying the image's actual write paths against a live deploy risks a boot failure; revisit once verified against a running cluster.
   metadata {
     name      = "pgbouncer"
-    namespace = kubernetes_namespace.pgbouncer.metadata[0].name
+    namespace = kubernetes_namespace_v1.pgbouncer.metadata[0].name
     labels    = { app = "pgbouncer" }
   }
 
@@ -170,7 +170,7 @@ resource "kubernetes_deployment" "pgbouncer" {
             name = "DB_PASSWORD"
             value_from {
               secret_key_ref {
-                name = kubernetes_secret.pgbouncer.metadata[0].name
+                name = kubernetes_secret_v1.pgbouncer.metadata[0].name
                 key  = "DB_PASSWORD"
               }
             }
@@ -231,7 +231,7 @@ resource "kubernetes_deployment" "pgbouncer" {
 resource "kubernetes_pod_disruption_budget_v1" "pgbouncer" {
   metadata {
     name      = "pgbouncer"
-    namespace = kubernetes_namespace.pgbouncer.metadata[0].name
+    namespace = kubernetes_namespace_v1.pgbouncer.metadata[0].name
   }
 
   spec {
@@ -245,7 +245,7 @@ resource "kubernetes_pod_disruption_budget_v1" "pgbouncer" {
 resource "kubernetes_service" "pgbouncer" {
   metadata {
     name      = "pgbouncer"
-    namespace = kubernetes_namespace.pgbouncer.metadata[0].name
+    namespace = kubernetes_namespace_v1.pgbouncer.metadata[0].name
   }
 
   spec {
